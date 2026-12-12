@@ -12,6 +12,13 @@ public struct Suggestion: Equatable {
     public var committed: Bool
 
     public var selected: Snippet { candidates[selectedIndex] }
+
+    public init(query: String, candidates: [Snippet], selectedIndex: Int = 0, committed: Bool = false) {
+        self.query = query
+        self.candidates = candidates
+        self.selectedIndex = selectedIndex
+        self.committed = committed
+    }
 }
 
 /// Keys the engine cares about, already decoded from raw key events.

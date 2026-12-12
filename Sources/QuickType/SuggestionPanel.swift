@@ -140,7 +140,7 @@ struct SuggestionBar: View {
                     }
                 }
                 HStack(spacing: 10) {
-                    Hint(keys: "⇥", label: s.committed ? "or space" : "expand")
+                    Hint(keys: "⇥", label: s.committed ? "expand · space" : "expand")
                     if s.candidates.count > 1 { Hint(keys: "← →", label: "switch") }
                     Hint(keys: "↑", label: "keep “\(s.query)”")
                 }
