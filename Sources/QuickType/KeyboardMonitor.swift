@@ -1,6 +1,10 @@
 import AppKit
 import ApplicationServices
+import OSLog
 import QuickTypeCore
+
+/// Diagnostics only: never logs typed characters or snippet contents.
+let qtLog = Logger(subsystem: "local.quicktype.QuickType", category: "monitor")
 
 /// Marker stamped on every event QuickType synthesizes, so the tap can ignore its own output.
 let quickTypeEventMarker: Int64 = 0x5154_5950 // "QTYP"
@@ -19,6 +23,7 @@ final class KeyboardMonitor {
     private let panel = SuggestionPanel()
     private var retryTimer: Timer?
     private var lastShown: Suggestion?
+    private var loggedUntrusted = false
 
     var isEnabled = true {
         didSet { resetState() }
@@ -54,7 +59,11 @@ final class KeyboardMonitor {
 
     private func installTap() -> Bool {
         guard tap == nil else { return true }
-        guard AXIsProcessTrusted() else { isRunning = false; return false }
+        guard AXIsProcessTrusted() else {
+            if !loggedUntrusted { qtLog.notice("Accessibility not granted yet; waiting"); loggedUntrusted = true }
+            isRunning = false
+            return false
+        }
 
         let types: [CGEventType] = [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]
         let mask = types.reduce(CGEventMask(0)) { $0 | (CGEventMask(1) << $1.rawValue) }
@@ -74,6 +83,7 @@ final class KeyboardMonitor {
             callback: callback,
             userInfo: Unmanaged.passUnretained(self).toOpaque()
         ) else {
+            qtLog.error("Accessibility granted but event tap creation failed")
             isRunning = false
             return false
         }
@@ -84,6 +94,7 @@ final class KeyboardMonitor {
         self.tap = tap
         self.runLoopSource = source
         isRunning = true
+        qtLog.notice("Event tap installed; listening for abbreviations")
         return true
     }
 
@@ -91,6 +102,7 @@ final class KeyboardMonitor {
     private func handle(type: CGEventType, event: CGEvent) -> Bool {
         switch type {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
+            qtLog.notice("Event tap was disabled by the system; re-enabling")
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             resetState()
             return false
@@ -121,6 +133,7 @@ final class KeyboardMonitor {
         case .consume:
             return true
         case let .expand(snippet, deleteCount, append):
+            qtLog.notice("Expanding a snippet")
             DispatchQueue.main.async { [expander] in
                 expander.expand(deleting: deleteCount, with: snippet.value + append)
             }
@@ -172,6 +185,9 @@ final class KeyboardMonitor {
         lastShown = current
         DispatchQueue.main.async { [weak self] in
             guard let self, self.lastShown == current else { return }
+            if let current {
+                qtLog.debug("Bar shown: \(current.candidates.count) candidate(s)")
+            }
             self.panel.show(current)
         }
     }

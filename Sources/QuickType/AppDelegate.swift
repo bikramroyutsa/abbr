@@ -141,7 +141,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    @objc private func requestAccessibilityAction() { requestAccessibility() }
+    @objc private func requestAccessibilityAction() {
+        requestAccessibility()
+        // Jump straight to Privacy & Security → Accessibility. If QuickType is listed there but
+        // still doesn't work (e.g. after a signing change), remove it with − and add it again.
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
+    }
 
     private func requestAccessibility() {
         let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
