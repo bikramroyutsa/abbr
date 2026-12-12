@@ -5,20 +5,23 @@ import QuickTypeCore
 /// Marker stamped on every event QuickType synthesizes, so the tap can ignore its own output.
 let quickTypeEventMarker: Int64 = 0x5154_5950 // "QTYP"
 
-/// Watches keystrokes system-wide via a CGEventTap and expands abbreviations.
+/// Watches keystrokes system-wide via a CGEventTap, drives the suggestion bar and expands
+/// the chosen snippet.
 ///
 /// Needs Accessibility permission. Keystrokes are only kept in memory (a short rolling
-/// buffer of at most ~64 characters) and are never written to disk or sent anywhere.
-/// macOS does not deliver keystrokes from password fields (Secure Input) to event taps.
+/// buffer) and are never written to disk or sent anywhere. macOS does not deliver
+/// keystrokes from password fields (Secure Input) to event taps.
 final class KeyboardMonitor {
     private var tap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
-    private var matcher = ExpansionMatcher()
+    private var engine = SuggestionEngine()
     private let expander = Expander()
+    private let panel = SuggestionPanel()
     private var retryTimer: Timer?
+    private var lastShown: Suggestion?
 
     var isEnabled = true {
-        didSet { matcher.reset() }
+        didSet { resetState() }
     }
 
     /// Called when the monitor starts/stops being able to see keystrokes.
@@ -27,8 +30,16 @@ final class KeyboardMonitor {
         didSet { if oldValue != isRunning { onStatusChange?(isRunning) } }
     }
 
+    init() {
+        // Switching apps moves the caret somewhere else entirely.
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] _ in self?.resetState() }
+    }
+
     func update(snippets: [Snippet]) {
-        matcher.update(snippets: snippets)
+        engine.update(snippets: snippets)
+        refreshPanel()
     }
 
     /// Starts the tap, or keeps retrying every 2s until Accessibility permission is granted.
@@ -49,17 +60,16 @@ final class KeyboardMonitor {
         let mask = types.reduce(CGEventMask(0)) { $0 | (CGEventMask(1) << $1.rawValue) }
 
         let callback: CGEventTapCallBack = { _, type, event, refcon in
-            if let refcon {
-                let monitor = Unmanaged<KeyboardMonitor>.fromOpaque(refcon).takeUnretainedValue()
-                monitor.handle(type: type, event: event)
-            }
-            return Unmanaged.passUnretained(event)
+            guard let refcon else { return Unmanaged.passUnretained(event) }
+            let monitor = Unmanaged<KeyboardMonitor>.fromOpaque(refcon).takeUnretainedValue()
+            let swallow = monitor.handle(type: type, event: event)
+            return swallow ? nil : Unmanaged.passUnretained(event)
         }
 
         guard let tap = CGEvent.tapCreate(
             tap: .cgSessionEventTap,
             place: .headInsertEventTap,
-            options: .defaultTap, // active tap needs only Accessibility; events pass through unchanged
+            options: .defaultTap, // active tap: needs only Accessibility, and can swallow bar keys
             eventsOfInterest: mask,
             callback: callback,
             userInfo: Unmanaged.passUnretained(self).toOpaque()
@@ -77,65 +87,92 @@ final class KeyboardMonitor {
         return true
     }
 
-    private func handle(type: CGEventType, event: CGEvent) {
+    /// Returns true if the event should be swallowed (not delivered to the app).
+    private func handle(type: CGEventType, event: CGEvent) -> Bool {
         switch type {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
-            matcher.reset()
-            return
+            resetState()
+            return false
         case .leftMouseDown, .rightMouseDown, .otherMouseDown:
-            matcher.reset() // caret probably moved
-            return
+            resetState() // caret probably moved
+            return false
         case .keyDown:
             break
         default:
-            return
+            return false
         }
 
-        if event.getIntegerValueField(.eventSourceUserData) == quickTypeEventMarker { return }
-        guard isEnabled, !expander.isBusy else { return }
+        if event.getIntegerValueField(.eventSourceUserData) == quickTypeEventMarker { return false }
+        guard isEnabled, !expander.isBusy else { return false }
 
-        // Don't expand while QuickType's own editor is focused, otherwise typing an
-        // abbreviation into the editor would expand it.
+        // Don't suggest while QuickType's own editor is focused.
         if NSWorkspace.shared.frontmostApplication?.processIdentifier == ProcessInfo.processInfo.processIdentifier {
-            matcher.reset()
-            return
+            resetState()
+            return false
         }
 
-        let flags = event.flags
-        if flags.contains(.maskCommand) || flags.contains(.maskControl) {
-            matcher.reset() // shortcuts (paste, undo, select all...) change the text unpredictably
-            return
+        let action = engine.handle(decode(event))
+        refreshPanel()
+
+        switch action {
+        case .passThrough:
+            return false
+        case .consume:
+            return true
+        case let .expand(snippet, deleteCount, append):
+            DispatchQueue.main.async { [expander] in
+                expander.expand(deleting: deleteCount, with: snippet.value + append)
+            }
+            return true
         }
+    }
+
+    private func decode(_ event: CGEvent) -> KeyInput {
+        let flags = event.flags
+        // Shortcuts (paste, undo, select all...) and modified arrows change text unpredictably.
+        if flags.contains(.maskCommand) || flags.contains(.maskControl) { return .reset }
 
         let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
+        let plain = !flags.contains(.maskShift) && !flags.contains(.maskAlternate)
         switch keyCode {
-        case 51: // Delete (backspace)
-            matcher.backspace()
-            return
-        case 36, 76, 48, 53, 117, 115, 119, 116, 121, 123, 124, 125, 126:
-            // Return, Enter, Tab, Esc, Fwd-Delete, Home, End, PgUp, PgDn, arrows
-            matcher.reset()
-            return
-        default:
-            break
+        case 51: return .backspace
+        case 123: return plain ? .left : .reset
+        case 124: return plain ? .right : .reset
+        case 125: return plain ? .down : .reset
+        case 126: return plain ? .up : .reset
+        case 53: return .escape
+        case 48: return plain ? .tab : .reset
+        case 36, 76: return plain ? .enter : .reset
+        case 117, 115, 119, 116, 121: return .reset // fwd-delete, home, end, page up/down
+        default: break
         }
 
         var length = 0
         var chars = [UniChar](repeating: 0, count: 8)
         event.keyboardGetUnicodeString(maxStringLength: chars.count, actualStringLength: &length, unicodeString: &chars)
-        guard length > 0 else { return } // dead key / modifier only
+        guard length > 0 else { return .reset } // dead key / modifier only
         let text = String(utf16CodeUnits: chars, count: length)
         if text.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) {
-            matcher.reset()
-            return
+            return .reset
         }
+        return .text(text)
+    }
 
-        if let snippet = matcher.type(text) {
-            // Let the triggering keystroke reach the app first, then replace it.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { [expander] in
-                expander.expand(deleting: snippet.abbreviation.count, with: snippet.value)
-            }
+    private func resetState() {
+        engine.reset()
+        refreshPanel()
+    }
+
+    /// Update the bar on the next run-loop turn, so the tap callback returns quickly
+    /// (the bar looks up the caret position via Accessibility, which can take a moment).
+    private func refreshPanel() {
+        let current = engine.suggestion
+        guard current != lastShown else { return }
+        lastShown = current
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.lastShown == current else { return }
+            self.panel.show(current)
         }
     }
 }
