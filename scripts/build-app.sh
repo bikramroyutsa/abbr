@@ -20,6 +20,7 @@ echo "==> Assembling ${OUT}"
 rm -rf "$OUT"
 mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Resources"
 cp "$BIN" "$OUT/Contents/MacOS/${APP_NAME}"
+cp Resources/*.png "$OUT/Contents/Resources/" # Proyash mascot for the suggestion bar
 
 cat > "$OUT/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

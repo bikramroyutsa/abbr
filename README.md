@@ -79,6 +79,13 @@ Rules:
 - Suggestions are paused while the QuickType editor itself is focused.
 - Password fields are never seen: macOS blocks all keystroke monitoring there (Secure Input).
 
+### Look
+
+The bar is styled after Proyash: the Proyash cat peeks over its top edge and holds it with its
+paws, like the logo where it holds a tablet. It uses the mascot's greens on a cream "screen"
+in light mode and the Proyash app's dark palette in dark mode. The cat images in `Resources/`
+are generated from the Proyash artwork by `scripts/make-mascot-assets.py`.
+
 ## Where data lives
 
 | What | Where |

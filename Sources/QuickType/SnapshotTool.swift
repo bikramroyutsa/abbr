@@ -5,17 +5,19 @@ import SwiftUI
 @MainActor
 enum SnapshotTool {
     static func renderBar(to path: String) {
-        let model = SuggestionBarModel()
         let a = Snippet(abbreviation: "pmail", value: "you@example.com")
         let b = Snippet(abbreviation: "pmailw", value: "you@work-company.com")
         let c = Snippet(abbreviation: "pmaddr", value: "221B Baker Street\nLondon NW1 6XE")
-        model.suggestion = Suggestion(query: "pm", candidates: [a, b, c], selectedIndex: 0, committed: false)
+        let full = Suggestion(query: "pm", candidates: [a, b, c], selectedIndex: 0, committed: false)
+        let single = Suggestion(query: "pmail", candidates: [a], selectedIndex: 0, committed: true)
 
         var images: [NSImage] = []
-        for scheme in [ColorScheme.light, .dark] {
-            let view = SuggestionBar(model: model)
+        for (scheme, suggestion) in [(ColorScheme.light, full), (.dark, full), (.light, single)] {
+            let m = SuggestionBarModel()
+            m.suggestion = suggestion
+            let view = SuggestionBar(model: m)
                 .padding(16)
-                .background(scheme == .light ? Color(white: 0.93) : Color(white: 0.15))
+                .background(scheme == .light ? Color(white: 0.96) : Color(white: 0.12))
                 .environment(\.colorScheme, scheme)
             let renderer = ImageRenderer(content: view)
             renderer.scale = 2

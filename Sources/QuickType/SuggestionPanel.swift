@@ -27,7 +27,7 @@ final class SuggestionPanel {
         panel.level = .popUpMenu
         panel.backgroundColor = .clear
         panel.isOpaque = false
-        panel.hasShadow = true
+        panel.hasShadow = false // the bar draws its own shadow; the cat shouldn't get one
         panel.ignoresMouseEvents = true
         panel.hidesOnDeactivate = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
@@ -59,15 +59,17 @@ final class SuggestionPanel {
         model.suggestion = nil
     }
 
-    /// Below the caret if there's room, otherwise above it; clamped to the screen.
+    /// Bar below the caret if there's room, otherwise above it; clamped to the screen.
+    /// The window also holds the cat above the bar and a shadow margin, so offset by those.
     private func origin(for size: NSSize, near caret: CGRect) -> NSPoint {
         let screen = NSScreen.screens.first { $0.frame.intersects(caret) }
             ?? NSScreen.main ?? NSScreen.screens[0]
         let visible = screen.visibleFrame
         let gap: CGFloat = 6
-        var x = caret.minX - 10
-        var y = caret.minY - gap - size.height
-        if y < visible.minY { y = caret.maxY + gap }
+        let top = BarLayout.outer + BarLayout.headroom // window top -> bar top
+        var x = caret.minX - 10 - BarLayout.outer
+        var y = caret.minY - gap - (size.height - top)  // bar's top just under the caret line
+        if y < visible.minY { y = caret.maxY + gap - BarLayout.outer }
         x = min(max(x, visible.minX + 4), visible.maxX - size.width - 4)
         y = min(max(y, visible.minY + 4), visible.maxY - size.height - 4)
         return NSPoint(x: x, y: y)
@@ -125,39 +127,93 @@ enum CaretLocator {
 
 // MARK: - The bar itself
 
+/// Layout of the bar + cat. The cat sits behind the bar's top edge with its paws over the frame,
+/// like the Proyash logo where it holds a tablet.
+enum BarLayout {
+    static let catHeight: CGFloat = 66
+    /// How far the cat's (flat-cut) bottom tucks behind the bar's frame.
+    static let tuck: CGFloat = 2.5 // must stay <= frameWidth so the frame hides the cut
+    static let catTrailingInset: CGFloat = 26
+    static let frameWidth: CGFloat = 4.5
+    /// Transparent margin so the bar's shadow isn't clipped by the window.
+    static let outer: CGFloat = 10
+    /// Height above the bar's top edge used by the cat.
+    static var headroom: CGFloat { catHeight - tuck }
+    static var catWidth: CGFloat {
+        guard let s = Mascot.peek?.size, s.height > 0 else { return 0 }
+        return catHeight * s.width / s.height
+    }
+}
+
 struct SuggestionBar: View {
     @ObservedObject var model: SuggestionBarModel
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         if let s = model.suggestion {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.pink)
-                    ForEach(Array(s.candidates.enumerated()), id: \.element.id) { i, snippet in
-                        Chip(snippet: snippet, query: s.query, selected: i == s.selectedIndex)
-                    }
-                }
-                HStack(spacing: 10) {
-                    Hint(keys: "⇥", label: s.committed ? "expand · space" : "expand")
-                    if s.candidates.count > 1 { Hint(keys: "← →", label: "switch") }
-                    Hint(keys: "↑", label: "keep “\(s.query)”")
-                }
-                .padding(.leading, 18)
+            let theme = ProyashTheme.current(scheme)
+            ZStack(alignment: .topTrailing) {
+                // 1. The cat, behind the bar.
+                mascot(Mascot.peek)
+
+                // 2. The bar, styled like the logo's tablet.
+                BarBody(suggestion: s, theme: theme)
+                    .padding(.top, BarLayout.headroom)
+
+                // 3. The paws, on top of the frame, so the cat is "holding" the bar.
+                mascot(Mascot.paws)
             }
-            .padding(.horizontal, 9)
-            .padding(.vertical, 7)
-            .background(
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .fill(.regularMaterial)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.08))
-            )
+            .padding(BarLayout.outer)
             .fixedSize()
         }
+    }
+
+    @ViewBuilder private func mascot(_ image: NSImage?) -> some View {
+        if let image {
+            Image(nsImage: image)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: BarLayout.catWidth, height: BarLayout.catHeight)
+                .padding(.trailing, BarLayout.catTrailingInset)
+        }
+    }
+}
+
+private struct BarBody: View {
+    let suggestion: Suggestion
+    let theme: ProyashTheme
+
+    var body: some View {
+        let s = suggestion
+        let shape = RoundedRectangle(cornerRadius: 15, style: .continuous)
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 6) {
+                Image(systemName: "pawprint.fill")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(theme.paw)
+                ForEach(Array(s.candidates.enumerated()), id: \.element.id) { i, snippet in
+                    Chip(snippet: snippet, query: s.query, selected: i == s.selectedIndex, theme: theme)
+                }
+            }
+            HStack(spacing: 10) {
+                Hint(keys: "⇥", label: s.committed ? "expand · space" : "expand", theme: theme)
+                if s.candidates.count > 1 { Hint(keys: "← →", label: "switch", theme: theme) }
+                Hint(keys: "↑", label: "keep “\(s.query)”", theme: theme)
+            }
+            .padding(.leading, 18)
+        }
+        .padding(.leading, 11)
+        .padding(.trailing, 22) // room for the tablet's camera dot
+        .padding(.vertical, 9)
+        // Wide enough that the cat always has bar to hold on to.
+        .frame(minWidth: BarLayout.catWidth + BarLayout.catTrailingInset + 40, alignment: .leading)
+        .background(shape.fill(theme.screen))
+        .overlay(shape.strokeBorder(theme.frame, lineWidth: BarLayout.frameWidth))
+        .overlay(alignment: .trailing) {
+            Circle().fill(theme.cameraDot).frame(width: 6, height: 6).padding(.trailing, 9)
+        }
+        .compositingGroup()
+        .shadow(color: .black.opacity(0.18), radius: 7, y: 3)
     }
 }
 
@@ -165,6 +221,7 @@ private struct Chip: View {
     let snippet: Snippet
     let query: String
     let selected: Bool
+    let theme: ProyashTheme
 
     private var preview: String {
         let flat = snippet.value.replacingOccurrences(of: "\n", with: " ⏎ ")
@@ -174,21 +231,22 @@ private struct Chip: View {
     var body: some View {
         HStack(spacing: 5) {
             // Typed part dimmer, remaining part bold, like autocomplete.
-            (Text(query).foregroundColor(selected ? .white.opacity(0.75) : .secondary)
+            (Text(query).foregroundColor(selected ? .white.opacity(0.75) : theme.chipTyped)
              + Text(String(snippet.abbreviation.dropFirst(query.count))).bold())
                 .font(.system(size: 12, design: .monospaced))
             Text(preview)
                 .font(.system(size: 12))
-                .foregroundColor(selected ? .white.opacity(0.9) : .secondary)
+                .foregroundColor(selected ? .white.opacity(0.92) : theme.chipText.opacity(0.7))
                 .lineLimit(1)
         }
-        .foregroundColor(selected ? .white : .primary)
+        .foregroundColor(selected ? .white : theme.chipText)
         .padding(.horizontal, 9)
         .padding(.vertical, 4)
         .background(
             Capsule().fill(selected
-                ? AnyShapeStyle(LinearGradient(colors: [.pink, .purple], startPoint: .leading, endPoint: .trailing))
-                : AnyShapeStyle(Color.primary.opacity(0.06)))
+                ? AnyShapeStyle(LinearGradient(colors: [theme.selectedFrom, theme.selectedTo],
+                                               startPoint: .leading, endPoint: .trailing))
+                : AnyShapeStyle(theme.chip))
         )
     }
 }
@@ -196,6 +254,7 @@ private struct Chip: View {
 private struct Hint: View {
     let keys: String
     let label: String
+    let theme: ProyashTheme
 
     var body: some View {
         HStack(spacing: 3) {
@@ -203,9 +262,9 @@ private struct Hint: View {
                 .font(.system(size: 9.5, weight: .semibold, design: .rounded))
                 .padding(.horizontal, 4)
                 .padding(.vertical, 1)
-                .background(RoundedRectangle(cornerRadius: 3).fill(Color.primary.opacity(0.1)))
+                .background(RoundedRectangle(cornerRadius: 3).fill(theme.keycap))
             Text(label).font(.system(size: 10))
         }
-        .foregroundStyle(.secondary)
+        .foregroundStyle(theme.hint)
     }
 }
