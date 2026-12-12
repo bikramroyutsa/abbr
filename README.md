@@ -51,23 +51,27 @@ seconds of you enabling it, with no restart needed.
 1. Click the menu bar icon → **Edit Snippets…** (it also opens on first launch).
 2. Press **⌘N**, type an abbreviation (e.g. `pmail`) and the text it should expand to.
    Changes save automatically.
-3. In any other app, start typing `pm` and a bar pops up next to the cursor:
+3. In any other app, start typing `pm` and a list pops up next to the cursor:
 
 ```
- ✨ [ pm·ail  you@example.com ]  pm·ailw  you@work.com
-    ⇥ expand   ← → switch   ↑ keep “pm”
+ ┌─────────────────────────────────────┐
+ │ 🐾 pm·ail    you@example.com        │  ← highlighted
+ │    pm·ailw   you@work.com           │
+ │ ⇥ expand   ↑↓ choose   ↑ keep “pm”  │
+ └─────────────────────────────────────┘
 ```
 
-| Key (while the bar is showing) | What it does |
+| Key (while the list is showing) | What it does |
 | --- | --- |
 | **Tab** | Expand the highlighted snippet |
-| **← / →** (or ↓) | Switch between snippets that share the prefix |
+| **↓ / ↑** (or ← / →) | Move through snippets that share the prefix |
+| **↑ on the first row** (where it starts), or **Esc** | Hide the list and keep exactly what you typed (until the next word) |
 | **Space, punctuation, Return** | Expand too, but only when you've typed the whole abbreviation or picked one with the arrows, and the character you typed is kept |
-| **↑** or **Esc** | Hide the bar and keep exactly what you typed (until the next word) |
-| anything else | Goes to your app as normal; the bar just updates or disappears |
+| anything else | Goes to your app as normal; the list just updates or disappears |
 
 So `pmail` + Space gives `you@example.com `, and `pmail` + ↑ + Space gives a literal `pmail `.
 Typing a word that only *starts* like an abbreviation (e.g. `pm` then Space) never expands.
+If you've moved down the list, ↑ moves back up; once you're on the first row, ↑ keeps your text.
 
 Rules:
 

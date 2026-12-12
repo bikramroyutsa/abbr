@@ -107,8 +107,8 @@ private struct SnippetDetail: View {
                 Toggle("Enabled", isOn: $snippet.enabled)
             } footer: {
                 Text("Start typing the abbreviation in any app and a little bar pops up. "
-                     + "Tab (or Space once fully typed) expands it, ← → switches between matches, "
-                     + "↑ keeps what you typed. Suggestions only start at the beginning of a word.")
+                     + "Tab (or Space once fully typed) expands it, ↑↓ choose between matches, "
+                     + "↑ on the first row keeps what you typed. Suggestions only start at the beginning of a word.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Expands to") {

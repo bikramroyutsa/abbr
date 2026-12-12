@@ -10,9 +10,10 @@ enum SnapshotTool {
         let c = Snippet(abbreviation: "pmaddr", value: "221B Baker Street\nLondon NW1 6XE")
         let full = Suggestion(query: "pm", candidates: [a, b, c], selectedIndex: 0, committed: false)
         let single = Suggestion(query: "pmail", candidates: [a], selectedIndex: 0, committed: true)
+        let picked = Suggestion(query: "pm", candidates: [a, b, c], selectedIndex: 1, committed: true)
 
         var images: [NSImage] = []
-        for (scheme, suggestion) in [(ColorScheme.light, full), (.dark, full), (.light, single)] {
+        for (scheme, suggestion) in [(ColorScheme.light, full), (.dark, picked), (.light, single)] {
             let m = SuggestionBarModel()
             m.suggestion = suggestion
             let view = SuggestionBar(model: m)

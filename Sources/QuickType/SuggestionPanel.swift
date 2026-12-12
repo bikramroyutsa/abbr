@@ -183,30 +183,38 @@ private struct BarBody: View {
     let suggestion: Suggestion
     let theme: ProyashTheme
 
+    /// Width of the abbreviation column, so values line up across rows.
+    private var abbreviationWidth: CGFloat {
+        let font = NSFont.monospacedSystemFont(ofSize: 12, weight: .bold)
+        let widest = suggestion.candidates.map { $0.abbreviation.count }.max() ?? 0
+        let em = ("M" as NSString).size(withAttributes: [.font: font]).width
+        return ceil(em * CGFloat(widest)) + 2
+    }
+
     var body: some View {
         let s = suggestion
         let shape = RoundedRectangle(cornerRadius: 15, style: .continuous)
-        VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 6) {
-                Image(systemName: "pawprint.fill")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(theme.paw)
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
                 ForEach(Array(s.candidates.enumerated()), id: \.element.id) { i, snippet in
-                    Chip(snippet: snippet, query: s.query, selected: i == s.selectedIndex, theme: theme)
+                    Row(snippet: snippet, query: s.query, selected: i == s.selectedIndex,
+                        abbreviationWidth: abbreviationWidth, theme: theme)
                 }
             }
             HStack(spacing: 10) {
                 Hint(keys: "⇥", label: s.committed ? "expand · space" : "expand", theme: theme)
-                if s.candidates.count > 1 { Hint(keys: "← →", label: "switch", theme: theme) }
-                Hint(keys: "↑", label: "keep “\(s.query)”", theme: theme)
+                if s.candidates.count > 1 { Hint(keys: "↑↓", label: "choose", theme: theme) }
+                // ↑ only "leaves" the list from the top row; Esc always does.
+                Hint(keys: s.selectedIndex == 0 ? "↑" : "esc", label: "keep “\(s.query)”", theme: theme)
             }
-            .padding(.leading, 18)
+            .padding(.leading, 8)
         }
-        .padding(.leading, 11)
+        .padding(.leading, 8)
         .padding(.trailing, 22) // room for the tablet's camera dot
-        .padding(.vertical, 9)
+        .padding(.top, 10)
+        .padding(.bottom, 9)
         // Wide enough that the cat always has bar to hold on to.
-        .frame(minWidth: BarLayout.catWidth + BarLayout.catTrailingInset + 40, alignment: .leading)
+        .frame(minWidth: BarLayout.catWidth + BarLayout.catTrailingInset + 60, alignment: .leading)
         .background(shape.fill(theme.screen))
         .overlay(shape.strokeBorder(theme.frame, lineWidth: BarLayout.frameWidth))
         .overlay(alignment: .trailing) {
@@ -217,36 +225,46 @@ private struct BarBody: View {
     }
 }
 
-private struct Chip: View {
+/// One suggestion in the vertical list: [paw] abbreviation   value preview
+private struct Row: View {
     let snippet: Snippet
     let query: String
     let selected: Bool
+    let abbreviationWidth: CGFloat
     let theme: ProyashTheme
 
     private var preview: String {
         let flat = snippet.value.replacingOccurrences(of: "\n", with: " ⏎ ")
-        return flat.count > 30 ? String(flat.prefix(29)) + "…" : flat
+        return flat.count > 40 ? String(flat.prefix(39)) + "…" : flat
     }
 
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 8) {
+            Image(systemName: "pawprint.fill")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundColor(.white)
+                .opacity(selected ? 1 : 0)
+                .frame(width: 12)
             // Typed part dimmer, remaining part bold, like autocomplete.
             (Text(query).foregroundColor(selected ? .white.opacity(0.75) : theme.chipTyped)
              + Text(String(snippet.abbreviation.dropFirst(query.count))).bold())
                 .font(.system(size: 12, design: .monospaced))
+                .frame(width: abbreviationWidth, alignment: .leading)
             Text(preview)
                 .font(.system(size: 12))
-                .foregroundColor(selected ? .white.opacity(0.92) : theme.chipText.opacity(0.7))
+                .foregroundColor(selected ? .white.opacity(0.92) : theme.chipText.opacity(0.75))
                 .lineLimit(1)
         }
         .foregroundColor(selected ? .white : theme.chipText)
-        .padding(.horizontal, 9)
+        .padding(.leading, 6)
+        .padding(.trailing, 12)
         .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            Capsule().fill(selected
+            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(selected
                 ? AnyShapeStyle(LinearGradient(colors: [theme.selectedFrom, theme.selectedTo],
                                                startPoint: .leading, endPoint: .trailing))
-                : AnyShapeStyle(theme.chip))
+                : AnyShapeStyle(Color.clear))
         )
     }
 }
