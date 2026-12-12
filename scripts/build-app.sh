@@ -40,8 +40,15 @@ cat > "$OUT/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-echo "==> Signing (ad-hoc)"
-codesign --force --sign - --identifier "$BUNDLE_ID" "$OUT"
+SIGN_NAME="QuickType Local Signing"
+if security find-certificate -c "$SIGN_NAME" >/dev/null 2>&1; then
+  # Stable signature: the Accessibility permission survives rebuilds.
+  echo "==> Signing with \"$SIGN_NAME\""
+  codesign --force --sign "$SIGN_NAME" --identifier "$BUNDLE_ID" "$OUT"
+else
+  echo "==> Signing (ad-hoc). Run scripts/setup-signing.sh once so permissions survive rebuilds."
+  codesign --force --sign - --identifier "$BUNDLE_ID" "$OUT"
+fi
 
 if [ "${1:-}" = "--install" ]; then
   DEST="$HOME/Applications/${APP_NAME}.app"

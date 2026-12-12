@@ -23,6 +23,7 @@ addr   →  221B Baker Street
 Requires macOS 13+ and the Swift toolchain (Xcode or just `xcode-select --install`).
 
 ```bash
+scripts/setup-signing.sh        # once: creates a local signing certificate (see below)
 scripts/build-app.sh --install
 ```
 
@@ -38,9 +39,12 @@ can replace them. macOS controls both with one permission:
 The menu bar icon stays greyed out until access is granted. It starts working within ~2
 seconds of you enabling it, with no restart needed.
 
-> Because the app is signed locally (ad-hoc), macOS treats every rebuild as a new app.
-> After running `build-app.sh` again, remove QuickType from the Accessibility list with
-> the – button and add it back (or toggle it off and on).
+> **Why `setup-signing.sh`?** macOS ties the Accessibility permission to the app's code
+> signature. Without a certificate, the app is signed ad-hoc and every rebuild looks like a
+> new app, so you'd have to re-grant the permission each time. The script creates a
+> self-signed certificate called "QuickType Local Signing" in your login keychain (its key is
+> made on your Mac and never leaves it). Builds signed with it keep the permission.
+> To remove it, delete "QuickType Local Signing" (certificate and key) in Keychain Access.
 
 ## Use
 
