@@ -48,6 +48,18 @@ import Testing
         #expect(e.handle(.tab) == .expand(pmailw, deleteCount: 2, append: ""))
     }
 
+    @Test func upMovesBackUpThenKeepsTextFromTopRow() {
+        var e = SuggestionEngine(snippets: [pmail, pmailw])
+        type(&e, "pm")
+        #expect(e.handle(.down) == .consume)
+        #expect(e.suggestion?.selected == pmailw)
+        #expect(e.handle(.up) == .consume)
+        #expect(e.suggestion?.selected == pmail) // moved back up, bar still open
+        #expect(e.handle(.up) == .consume)
+        #expect(e.suggestion == nil)             // up from the top row keeps the text
+        #expect(e.handle(.text(" ")) == .passThrough)
+    }
+
     @Test func spaceExpandsExactMatchAndKeepsTheSpace() {
         var e = SuggestionEngine(snippets: [pmail, pmailw])
         type(&e, "pmail")

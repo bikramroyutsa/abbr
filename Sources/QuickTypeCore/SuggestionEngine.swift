@@ -43,10 +43,10 @@ public enum EngineAction: Equatable {
 /// Pure state machine behind the suggestion bar: no AppKit, fully unit-testable.
 ///
 /// Keys while the bar is visible:
-/// - ← / → / ↓   switch between candidates
+/// - ↓ / ↑       move down / up the (vertical) list; ← / → do the same
 /// - Tab         expand the selected candidate
 /// - Space, punctuation, Return   expand, but only when `committed` (exact match or picked)
-/// - ↑ / Esc     dismiss and keep what you typed (stays dismissed until the next word)
+/// - ↑ on the first row, or Esc   dismiss and keep what you typed (until the next word)
 public struct SuggestionEngine {
     public var minQueryLength = 2
     public var maxCandidates = 6
@@ -74,7 +74,9 @@ public struct SuggestionEngine {
                 select(s.selectedIndex - 1); return .consume
             case .right, .down:
                 select(s.selectedIndex + 1); return .consume
-            case .up, .escape:
+            case .up where s.selectedIndex > 0:
+                select(s.selectedIndex - 1); return .consume
+            case .up, .escape: // ↑ from the top row "leaves" the list: keep the typed text
                 suppressed = true
                 suggestion = nil
                 return .consume
