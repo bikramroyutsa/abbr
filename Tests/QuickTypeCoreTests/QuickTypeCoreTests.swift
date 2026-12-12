@@ -2,67 +2,140 @@ import Foundation
 import Testing
 @testable import QuickTypeCore
 
-@Suite struct ExpansionMatcherTests {
-    let mail = Snippet(abbreviation: "pmail", value: "me@example.com")
+@Suite struct SuggestionEngineTests {
+    let pmail = Snippet(abbreviation: "pmail", value: "me@example.com")
+    let pmailw = Snippet(abbreviation: "pmailw", value: "me@work.com")
+    let sig = Snippet(abbreviation: ";sig", value: "Regards")
 
-    private func typeEach(_ m: inout ExpansionMatcher, _ s: String) -> Snippet? {
-        var hit: Snippet?
-        for ch in s { if let r = m.type(String(ch)) { hit = r } }
-        return hit
+    @discardableResult
+    private func type(_ e: inout SuggestionEngine, _ s: String) -> [EngineAction] {
+        s.map { e.handle(.text(String($0))) }
     }
 
-    @Test func expandsWhenAbbreviationTyped() {
-        var m = ExpansionMatcher(snippets: [mail])
-        #expect(typeEach(&m, "pmail") == mail)
-        #expect(m.buffer.isEmpty)
+    @Test func showsCandidatesForPrefix() {
+        var e = SuggestionEngine(snippets: [pmail, pmailw])
+        type(&e, "p")
+        #expect(e.suggestion == nil) // below minimum length
+        type(&e, "m")
+        #expect(e.suggestion?.query == "pm")
+        #expect(e.suggestion?.candidates == [pmail, pmailw])
+        #expect(e.suggestion?.committed == false)
     }
 
-    @Test func expandsAfterSpaceOrPunctuation() {
-        var m = ExpansionMatcher(snippets: [mail])
-        #expect(typeEach(&m, "email: pmail") == mail)
-        var m2 = ExpansionMatcher(snippets: [mail])
-        #expect(typeEach(&m2, "(pmail") == mail)
+    @Test func typingNeverExpandsByItself() {
+        var e = SuggestionEngine(snippets: [pmail])
+        let actions = type(&e, "pmail")
+        #expect(actions.allSatisfy { $0 == .passThrough })
+        #expect(e.suggestion?.committed == true)
     }
 
-    @Test func doesNotExpandInsideWord() {
-        var m = ExpansionMatcher(snippets: [mail])
-        #expect(typeEach(&m, "xpmail") == nil)
+    @Test func tabExpandsSelected() {
+        var e = SuggestionEngine(snippets: [pmail, pmailw])
+        type(&e, "pm")
+        #expect(e.handle(.tab) == .expand(pmail, deleteCount: 2, append: ""))
+        #expect(e.suggestion == nil)
     }
 
-    @Test func backspaceCorrectsTypos() {
-        var m = ExpansionMatcher(snippets: [mail])
-        _ = typeEach(&m, "pmx")
-        m.backspace()
-        #expect(typeEach(&m, "ail") == mail)
+    @Test func arrowsSwitchAndWrap() {
+        var e = SuggestionEngine(snippets: [pmail, pmailw])
+        type(&e, "pm")
+        #expect(e.handle(.right) == .consume)
+        #expect(e.suggestion?.selected == pmailw)
+        #expect(e.handle(.right) == .consume)
+        #expect(e.suggestion?.selected == pmail)
+        #expect(e.handle(.left) == .consume)
+        #expect(e.suggestion?.selected == pmailw)
+        #expect(e.handle(.tab) == .expand(pmailw, deleteCount: 2, append: ""))
     }
 
-    @Test func resetClearsPartialInput() {
-        var m = ExpansionMatcher(snippets: [mail])
-        _ = typeEach(&m, "pma")
-        m.reset()
-        #expect(typeEach(&m, "il") == nil)
+    @Test func spaceExpandsExactMatchAndKeepsTheSpace() {
+        var e = SuggestionEngine(snippets: [pmail, pmailw])
+        type(&e, "pmail")
+        #expect(e.handle(.text(" ")) == .expand(pmail, deleteCount: 5, append: " "))
     }
 
-    @Test func longestAbbreviationWins() {
-        let short = Snippet(abbreviation: "addr", value: "short")
-        let long = Snippet(abbreviation: "waddr", value: "long")
-        // Boundary rule keeps "addr" from firing inside "waddr"; long one must match.
-        var m = ExpansionMatcher(snippets: [short, long])
-        #expect(typeEach(&m, "waddr") == long)
+    @Test func spaceAfterPartialPrefixIsJustASpace() {
+        var e = SuggestionEngine(snippets: [pmail])
+        type(&e, "pm")
+        #expect(e.handle(.text(" ")) == .passThrough)
+        #expect(e.suggestion == nil)
+    }
+
+    @Test func enterExpandsOnlyWhenCommitted() {
+        var e = SuggestionEngine(snippets: [pmail])
+        type(&e, "pm")
+        #expect(e.handle(.enter) == .passThrough)
+        type(&e, "pmail")
+        #expect(e.handle(.enter) == .expand(pmail, deleteCount: 5, append: ""))
+    }
+
+    @Test func upArrowKeepsLiteralTextForThisWord() {
+        var e = SuggestionEngine(snippets: [pmail])
+        type(&e, "pmail")
+        #expect(e.handle(.up) == .consume)
+        #expect(e.suggestion == nil)
+        #expect(e.handle(.text(" ")) == .passThrough) // no expansion
+        type(&e, "pmail")
+        #expect(e.suggestion != nil) // next word suggests again
+    }
+
+    @Test func arrowsPassThroughWhenBarHidden() {
+        var e = SuggestionEngine(snippets: [pmail])
+        type(&e, "hello")
+        #expect(e.handle(.up) == .passThrough)
+        #expect(e.handle(.tab) == .passThrough)
+    }
+
+    @Test func onlyAtWordStart() {
+        var e = SuggestionEngine(snippets: [pmail])
+        type(&e, "xpmail")
+        #expect(e.suggestion == nil)
+        e.reset()
+        type(&e, "(pmail")
+        #expect(e.suggestion?.query == "pmail")
+    }
+
+    @Test func backspaceUpdatesSuggestion() {
+        var e = SuggestionEngine(snippets: [pmail])
+        type(&e, "pmx")
+        #expect(e.suggestion == nil)
+        _ = e.handle(.backspace)
+        #expect(e.suggestion?.query == "pm")
+    }
+
+    @Test func symbolAbbreviationsShowFromFirstChar() {
+        var e = SuggestionEngine(snippets: [sig])
+        type(&e, "hi ;")
+        #expect(e.suggestion?.candidates == [sig])
+        type(&e, "sig")
+        #expect(e.handle(.tab) == .expand(sig, deleteCount: 4, append: ""))
+    }
+
+    @Test func punctuationThatContinuesAnAbbreviationIsNotATrigger() {
+        let dotted = Snippet(abbreviation: "e.g", value: "for example")
+        let e1 = Snippet(abbreviation: "e", value: "x")
+        var e = SuggestionEngine(snippets: [dotted, e1])
+        e.minQueryLength = 1
+        type(&e, "e")
+        #expect(e.suggestion?.committed == true)
+        #expect(e.handle(.text(".")) == .passThrough) // "e." still a prefix of "e.g"
+        #expect(e.suggestion?.query == "e.")
     }
 
     @Test func disabledAndInvalidSnippetsIgnored() {
         let off = Snippet(abbreviation: "pmail", value: "x", enabled: false)
         let bad = Snippet(abbreviation: "p mail", value: "x")
-        var m = ExpansionMatcher(snippets: [off, bad])
-        #expect(typeEach(&m, "pmail") == nil)
-        #expect(typeEach(&m, " p mail") == nil)
+        var e = SuggestionEngine(snippets: [off, bad])
+        type(&e, "pmail")
+        #expect(e.suggestion == nil)
     }
 
-    @Test func symbolAbbreviations() {
-        let s = Snippet(abbreviation: ";sig", value: "Regards")
-        var m = ExpansionMatcher(snippets: [s])
-        #expect(typeEach(&m, "hello ;sig") == s)
+    @Test func resetHidesBar() {
+        var e = SuggestionEngine(snippets: [pmail])
+        type(&e, "pm")
+        _ = e.handle(.reset)
+        #expect(e.suggestion == nil)
+        #expect(e.buffer.isEmpty)
     }
 }
 
