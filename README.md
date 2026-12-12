@@ -14,7 +14,8 @@ addr   →  221B Baker Street
 - **Local only.** No network code, no accounts, no telemetry. Snippets live in one JSON file
   on your Mac.
 - **Offline.** Nothing it does needs an internet connection.
-- **Works in every app.** It's system-wide and replaces the abbreviation the moment you finish typing it.
+- **Works in every app.** It's system-wide. Start typing an abbreviation and a small floating bar
+  pops up next to your cursor so you can pick what to insert.
 - **Menu bar app.** No Dock icon. Pause it, edit snippets, or quit from the ⌨︎ icon.
 
 ## Install
@@ -46,16 +47,32 @@ seconds of you enabling it, with no restart needed.
 1. Click the menu bar icon → **Edit Snippets…** (it also opens on first launch).
 2. Press **⌘N**, type an abbreviation (e.g. `pmail`) and the text it should expand to.
    Changes save automatically.
-3. In any other app, type `pmail` and it becomes your email.
+3. In any other app, start typing `pm` and a bar pops up next to the cursor:
+
+```
+ ✨ [ pm·ail  you@example.com ]  pm·ailw  you@work.com
+    ⇥ expand   ← → switch   ↑ keep “pm”
+```
+
+| Key (while the bar is showing) | What it does |
+| --- | --- |
+| **Tab** | Expand the highlighted snippet |
+| **← / →** (or ↓) | Switch between snippets that share the prefix |
+| **Space, punctuation, Return** | Expand too, but only when you've typed the whole abbreviation or picked one with the arrows, and the character you typed is kept |
+| **↑** or **Esc** | Hide the bar and keep exactly what you typed (until the next word) |
+| anything else | Goes to your app as normal; the bar just updates or disappears |
+
+So `pmail` + Space gives `you@example.com `, and `pmail` + ↑ + Space gives a literal `pmail `.
+Typing a word that only *starts* like an abbreviation (e.g. `pm` then Space) never expands.
 
 Rules:
 
-- An abbreviation only expands at the start of a word: `pmail` expands, `xpmail` doesn't.
-- It expands as soon as the last character is typed. To avoid surprises with real words,
-  start abbreviations with a symbol, like `;mail` or `/addr`.
-- Typos fixed with Delete still count. Clicking, arrow keys, Return, Tab, Esc or any
-  ⌘/⌃ shortcut resets what QuickType has "heard".
-- Expansion is paused while the QuickType editor itself is focused.
+- Suggestions start at the beginning of a word, from the 2nd character (or the 1st for
+  abbreviations starting with a symbol, like `;sig`). `xpmail` never suggests `pmail`.
+- Clicking, switching apps, Home/End, or any ⌘/⌃ shortcut hides the bar.
+- The bar appears at the text cursor in apps that report it through Accessibility (most native
+  apps, Safari, Chrome). Otherwise it appears by the mouse pointer.
+- Suggestions are paused while the QuickType editor itself is focused.
 - Password fields are never seen: macOS blocks all keystroke monitoring there (Secure Input).
 
 ## Where data lives
@@ -81,9 +98,12 @@ The snippets file is plain JSON, so you can back it up, sync it yourself, or edi
 
 ## How it works
 
-- `KeyboardMonitor` installs a `CGEventTap` that passes every event through untouched and
-  feeds typed characters to `ExpansionMatcher`.
-- On a match, `Expander` sends one Delete per abbreviation character, puts the value on the
+- `KeyboardMonitor` installs a `CGEventTap` and feeds keys to `SuggestionEngine` (pure,
+  unit-tested logic). Keys only get swallowed while the bar is open, and only the
+  bar's own keys (arrows, Tab, Esc, and the trigger key on expansion).
+- `SuggestionPanel` is a non-activating floating window, so your app never loses focus. It
+  finds the caret with the Accessibility API.
+- On expansion, `Expander` sends one Delete per typed character, puts the value on the
   clipboard (marked transient so clipboard managers skip it), sends ⌘V, then restores
   whatever was on your clipboard before.
 - Events QuickType sends are tagged so it never reacts to its own typing.
@@ -92,13 +112,13 @@ The snippets file is plain JSON, so you can back it up, sync it yourself, or edi
 
 ```bash
 swift build            # debug build
-scripts/test.sh        # unit tests (matcher + storage)
+scripts/test.sh        # unit tests (suggestion engine + storage)
 scripts/build-app.sh   # release .app in ./build
 ```
 
 Code layout:
 
-- `Sources/QuickTypeCore`: snippet model, JSON store and the matching logic (no UI, unit tested)
+- `Sources/QuickTypeCore`: snippet model, JSON store and the suggestion engine (no UI, unit tested)
 - `Sources/QuickType`: the menu bar app, event tap, expander and SwiftUI editor
 
 ## Uninstall

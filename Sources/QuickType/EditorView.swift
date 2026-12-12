@@ -106,9 +106,9 @@ private struct SnippetDetail: View {
                 }
                 Toggle("Enabled", isOn: $snippet.enabled)
             } footer: {
-                Text("Type the abbreviation in any app and it's replaced with the text below. "
-                     + "It only triggers at the start of a word, so \"xpmail\" won't expand \"pmail\". "
-                     + "Tip: start abbreviations with a symbol (like ;mail) to avoid accidental expansions.")
+                Text("Start typing the abbreviation in any app and a little bar pops up. "
+                     + "Tab (or Space once fully typed) expands it, ← → switches between matches, "
+                     + "↑ keeps what you typed. Suggestions only start at the beginning of a word.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Expands to") {
