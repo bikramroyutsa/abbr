@@ -14,7 +14,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         set { UserDefaults.standard.set(newValue, forKey: enabledKey); monitor.isEnabled = newValue; updateIcon() }
     }
 
+    private static let showEditorNotification = Notification.Name("local.quicktype.showEditor")
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Only one copy may watch the keyboard. If another is already running (e.g. a second
+        // copy of the app was opened), ask it to show its editor and quit this one.
+        let myPID = ProcessInfo.processInfo.processIdentifier
+        let bundleID = Bundle.main.bundleIdentifier ?? "local.quicktype.QuickType"
+        if NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+            .contains(where: { $0.processIdentifier != myPID }) {
+            DistributedNotificationCenter.default().postNotificationName(
+                Self.showEditorNotification, object: nil, userInfo: nil, deliverImmediately: true)
+            NSApp.terminate(nil)
+            return
+        }
+        DistributedNotificationCenter.default().addObserver(
+            forName: Self.showEditorNotification, object: nil, queue: .main
+        ) { [weak self] _ in self?.openEditor() }
+
         model.onChange = { [weak self] in self?.monitor.update(snippets: $0) }
         monitor.update(snippets: model.snippets)
         monitor.isEnabled = enabled
@@ -33,6 +50,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         // First launch: show the editor so there's something to do.
         if model.snippets.isEmpty { openEditor() }
+    }
+
+    /// Opening the app again (Spotlight, Finder, Dock, `open`) while it's running shows the editor,
+    /// since a menu-bar app otherwise has nothing visible to bring forward.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        openEditor()
+        return true
     }
 
     // MARK: Menu

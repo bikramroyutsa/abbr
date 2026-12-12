@@ -8,7 +8,8 @@ cd "$(dirname "$0")/.."
 APP_NAME="QuickType"
 BUNDLE_ID="local.quicktype.QuickType"
 VERSION="1.0.0"
-OUT="build/${APP_NAME}.app"
+# ".noindex" keeps Spotlight from listing this build copy next to the installed app.
+OUT="build.noindex/${APP_NAME}.app"
 
 echo "==> Compiling (release)"
 swift build -c release 2>&1 | grep -v "search path .* not found" || true

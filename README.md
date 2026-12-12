@@ -27,7 +27,7 @@ scripts/setup-signing.sh        # once: creates a local signing certificate (see
 scripts/build-app.sh --install
 ```
 
-This builds `QuickType.app`, copies it to `~/Applications`, and launches it.
+This builds `QuickType.app` (in `build.noindex/`, hidden from Spotlight), copies it to `~/Applications`, and launches it.
 
 ### Grant Accessibility permission (one time)
 
@@ -117,7 +117,7 @@ The snippets file is plain JSON, so you can back it up, sync it yourself, or edi
 ```bash
 swift build            # debug build
 scripts/test.sh        # unit tests (suggestion engine + storage)
-scripts/build-app.sh   # release .app in ./build
+scripts/build-app.sh   # release .app in ./build.noindex
 ```
 
 Code layout:
