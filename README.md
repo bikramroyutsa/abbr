@@ -18,6 +18,14 @@ A tiny, private, offline text expander for macOS. Define short abbreviations, ty
 
 ## Install
 
+### Option 1: Download `.dmg`
+
+Download `abbr-1.0.0.dmg` from [Releases](https://github.com/bikramroyutsa/abbr/releases), open it, and drag **abbr.app** into **Applications**.
+
+> **Note:** The prebuilt `.dmg` is not Apple-notarized, so macOS may show an "unidentified developer" warning on first launch. Open it via **System Settings → Privacy & Security → Open Anyway** (or `xattr -cr /Applications/abbr.app`).
+
+### Option 2: Build from source
+
 Requires macOS 13+ and Swift (`xcode-select --install` or Xcode).
 
 ```bash
@@ -61,6 +69,7 @@ pkill abbr; rm -rf ~/Applications/abbr.app \
 swift build            # debug build
 scripts/test.sh        # unit tests
 scripts/build-app.sh   # release .app in ./build.noindex
+scripts/build-dmg.sh   # release .dmg in ./build.noindex
 ```
 
 ## License
