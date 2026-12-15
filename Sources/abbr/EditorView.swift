@@ -1,4 +1,4 @@
-import QuickTypeCore
+import abbrCore
 import SwiftUI
 
 /// UI state for the editor. (Kept in an ObservableObject rather than @State because the

@@ -3,7 +3,7 @@ import Foundation
 /// "Start at login" implemented as a per-user LaunchAgent plist (works for locally built,
 /// unsigned apps, unlike SMAppService which expects a properly signed bundle).
 enum LoginItem {
-    static let label = "local.quicktype.QuickType"
+    static let label = "local.abbr.abbr"
 
     static var plistURL: URL {
         FileManager.default.homeDirectoryForCurrentUser

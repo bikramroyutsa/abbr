@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-time setup: creates a self-signed code-signing certificate ("QuickType Local Signing")
+# One-time setup: creates a self-signed code-signing certificate ("abbr Local Signing")
 # in your login keychain. build-app.sh signs with it automatically when present.
 #
 # Why: macOS ties the Accessibility permission to the app's code signature. Ad-hoc
@@ -7,11 +7,11 @@
 # signature stays the same, so you grant Accessibility once and it sticks.
 #
 # Everything stays local: the private key is created on this Mac and never leaves it.
-# To remove: open Keychain Access, search "QuickType Local Signing", delete the
+# To remove: open Keychain Access, search "abbr Local Signing", delete the
 # certificate and its private key.
 set -euo pipefail
 
-NAME="QuickType Local Signing"
+NAME="abbr Local Signing"
 KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"
 OPENSSL=/usr/bin/openssl # macOS LibreSSL: writes .p12 files the keychain can import
 

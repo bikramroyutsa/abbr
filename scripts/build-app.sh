@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Builds QuickType.app into ./build, and with --install copies it to ~/Applications.
+# Builds abbr.app into ./build, and with --install copies it to ~/Applications.
 #   scripts/build-app.sh            # build only
 #   scripts/build-app.sh --install  # build, install to ~/Applications and launch
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP_NAME="QuickType"
-BUNDLE_ID="local.quicktype.QuickType"
+APP_NAME="abbr"
+BUNDLE_ID="local.abbr.abbr"
 VERSION="1.0.0"
 # ".noindex" keeps Spotlight from listing this build copy next to the installed app.
 OUT="build.noindex/${APP_NAME}.app"
@@ -42,7 +42,7 @@ cat > "$OUT/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-SIGN_NAME="QuickType Local Signing"
+SIGN_NAME="abbr Local Signing"
 if security find-certificate -c "$SIGN_NAME" >/dev/null 2>&1; then
   # Stable signature: the Accessibility permission survives rebuilds.
   echo "==> Signing with \"$SIGN_NAME\""

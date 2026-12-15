@@ -1,6 +1,6 @@
 import AppKit
 import ApplicationServices
-import QuickTypeCore
+import abbrCore
 import SwiftUI
 
 /// Observable wrapper so SwiftUI can redraw the bar.

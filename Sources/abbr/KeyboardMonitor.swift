@@ -1,13 +1,13 @@
 import AppKit
 import ApplicationServices
 import OSLog
-import QuickTypeCore
+import abbrCore
 
 /// Diagnostics only: never logs typed characters or snippet contents.
-let qtLog = Logger(subsystem: "local.quicktype.QuickType", category: "monitor")
+let qtLog = Logger(subsystem: "local.abbr.abbr", category: "monitor")
 
-/// Marker stamped on every event QuickType synthesizes, so the tap can ignore its own output.
-let quickTypeEventMarker: Int64 = 0x5154_5950 // "QTYP"
+/// Marker stamped on every event abbr synthesizes, so the tap can ignore its own output.
+let abbrEventMarker: Int64 = 0x4142_4252 // "ABBR"
 
 /// Watches keystrokes system-wide via a CGEventTap, drives the suggestion bar and expands
 /// the chosen snippet.
@@ -115,10 +115,10 @@ final class KeyboardMonitor {
             return false
         }
 
-        if event.getIntegerValueField(.eventSourceUserData) == quickTypeEventMarker { return false }
+        if event.getIntegerValueField(.eventSourceUserData) == abbrEventMarker { return false }
         guard isEnabled, !expander.isBusy else { return false }
 
-        // Don't suggest while QuickType's own editor is focused.
+        // Don't suggest while abbr's own editor is focused.
         if NSWorkspace.shared.frontmostApplication?.processIdentifier == ProcessInfo.processInfo.processIdentifier {
             resetState()
             return false

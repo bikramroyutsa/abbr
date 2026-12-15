@@ -18,7 +18,7 @@ final class Expander {
         isBusy = true
 
         let source = CGEventSource(stateID: .privateState)
-        source?.userData = quickTypeEventMarker
+        source?.userData = abbrEventMarker
 
         for _ in 0..<count {
             post(key: CGKeyCode(kVK_Delete), flags: [], source: source)
@@ -50,7 +50,7 @@ final class Expander {
         for down in [true, false] {
             guard let e = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down) else { continue }
             e.flags = flags // ignore physically held modifiers (e.g. Shift)
-            e.setIntegerValueField(.eventSourceUserData, value: quickTypeEventMarker)
+            e.setIntegerValueField(.eventSourceUserData, value: abbrEventMarker)
             e.post(tap: .cghidEventTap)
         }
     }

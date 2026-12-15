@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import QuickTypeCore
+@testable import abbrCore
 
 @Suite struct SuggestionEngineTests {
     let pmail = Snippet(abbreviation: "pmail", value: "me@example.com")

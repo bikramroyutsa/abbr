@@ -1,6 +1,6 @@
 import Combine
 import Foundation
-import QuickTypeCore
+import abbrCore
 
 /// Source of truth for the snippet list. Saves to disk (debounced) on every change.
 final class SnippetsModel: ObservableObject {

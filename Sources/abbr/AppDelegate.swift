@@ -14,13 +14,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         set { UserDefaults.standard.set(newValue, forKey: enabledKey); monitor.isEnabled = newValue; updateIcon() }
     }
 
-    private static let showEditorNotification = Notification.Name("local.quicktype.showEditor")
+    private static let showEditorNotification = Notification.Name("local.abbr.showEditor")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Only one copy may watch the keyboard. If another is already running (e.g. a second
         // copy of the app was opened), ask it to show its editor and quit this one.
         let myPID = ProcessInfo.processInfo.processIdentifier
-        let bundleID = Bundle.main.bundleIdentifier ?? "local.quicktype.QuickType"
+        let bundleID = Bundle.main.bundleIdentifier ?? "local.abbr.abbr"
         if NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
             .contains(where: { $0.processIdentifier != myPID }) {
             DistributedNotificationCenter.default().postNotificationName(
@@ -64,7 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
 
-        let header = NSMenuItem(title: "QuickType · \(model.snippets.filter(\.enabled).count) active snippets",
+        let header = NSMenuItem(title: "abbr · \(model.snippets.filter(\.enabled).count) active snippets",
                                 action: nil, keyEquivalent: "")
         header.isEnabled = false
         menu.addItem(header)
@@ -86,7 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let login = item("Start at Login", #selector(toggleLogin))
         login.state = LoginItem.isEnabled ? .on : .off
         menu.addItem(login)
-        menu.addItem(item("Quit QuickType", #selector(quit), key: "q"))
+        menu.addItem(item("Quit abbr", #selector(quit), key: "q"))
     }
 
     private func item(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
@@ -99,13 +99,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let button = statusItem?.button else { return }
         let active = enabled && monitor.isRunning
         let name = active ? "keyboard.badge.ellipsis" : "keyboard"
-        let image = NSImage(systemSymbolName: name, accessibilityDescription: "QuickType")
-            ?? NSImage(systemSymbolName: "keyboard", accessibilityDescription: "QuickType")
+        let image = NSImage(systemSymbolName: name, accessibilityDescription: "abbr")
+            ?? NSImage(systemSymbolName: "keyboard", accessibilityDescription: "abbr")
         image?.isTemplate = true
         button.image = image
         button.appearsDisabled = !active
-        button.toolTip = !monitor.isRunning ? "QuickType: waiting for Accessibility permission"
-            : enabled ? "QuickType: on" : "QuickType: paused"
+        button.toolTip = !monitor.isRunning ? "abbr: waiting for Accessibility permission"
+            : enabled ? "abbr: on" : "abbr: paused"
     }
 
     // MARK: Actions
@@ -117,7 +117,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func openEditor() {
         if editorWindow == nil {
             let window = NSWindow(contentViewController: NSHostingController(rootView: EditorView(model: model, state: EditorState())))
-            window.title = "QuickType Snippets"
+            window.title = "abbr Snippets"
             window.setContentSize(NSSize(width: 720, height: 460))
             window.isReleasedWhenClosed = false
             window.center()
@@ -143,7 +143,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func requestAccessibilityAction() {
         requestAccessibility()
-        // Jump straight to Privacy & Security → Accessibility. If QuickType is listed there but
+        // Jump straight to Privacy & Security → Accessibility. If abbr is listed there but
         // still doesn't work (e.g. after a signing change), remove it with − and add it again.
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
             NSWorkspace.shared.open(url)

@@ -2,14 +2,14 @@
 import PackageDescription
 
 let package = Package(
-    name: "QuickType",
+    name: "abbr",
     platforms: [.macOS(.v13)],
     products: [
-        .executable(name: "QuickType", targets: ["QuickType"]),
+        .executable(name: "abbr", targets: ["abbr"]),
     ],
     targets: [
-        .target(name: "QuickTypeCore"),
-        .executableTarget(name: "QuickType", dependencies: ["QuickTypeCore"]),
-        .testTarget(name: "QuickTypeCoreTests", dependencies: ["QuickTypeCore"]),
+        .target(name: "abbrCore"),
+        .executableTarget(name: "abbr", dependencies: ["abbrCore"]),
+        .testTarget(name: "abbrCoreTests", dependencies: ["abbrCore"]),
     ]
 )

@@ -2,14 +2,14 @@ import Foundation
 
 /// Persists snippets as a JSON file on the local disk. Nothing ever leaves the machine.
 ///
-/// Default location: `~/Library/Application Support/QuickType/snippets.json`
+/// Default location: `~/Library/Application Support/abbr/snippets.json`
 /// The file is written atomically with owner-only (0600) permissions.
 public final class SnippetStore {
     public let fileURL: URL
 
     public static var defaultURL: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        return base.appendingPathComponent("QuickType", isDirectory: true)
+        return base.appendingPathComponent("abbr", isDirectory: true)
             .appendingPathComponent("snippets.json")
     }
 

@@ -1,5 +1,5 @@
 import AppKit
-import QuickTypeCore
+import abbrCore
 import SwiftUI
 
 @MainActor
@@ -34,6 +34,37 @@ enum SnapshotTool {
         out.unlockFocus()
         if let tiff = out.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
            let png = rep.representation(using: .png, properties: [:]) {
+            try? png.write(to: URL(fileURLWithPath: path))
+        }
+    }
+
+    static func renderEditor(to path: String) {
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("abbr-snapshot-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        let model = SnippetsModel(store: SnippetStore(fileURL: tmp))
+        model.snippets = [
+            Snippet(abbreviation: "pmail", value: "alex@example.com"),
+            Snippet(abbreviation: "pmailw", value: "alex@acme-corp.example"),
+            Snippet(abbreviation: "addr", value: "221B Baker Street\nLondon NW1 6XE"),
+            Snippet(abbreviation: ";sig", value: "Best regards,\nAlex Rivera"),
+            Snippet(abbreviation: "ty", value: "Thanks so much—appreciate it!")
+        ]
+        let state = EditorState()
+        state.selection = model.snippets.first?.id
+
+        let view = EditorView(model: model, state: state)
+            .frame(width: 720, height: 420)
+        let host = NSHostingController(rootView: view)
+        let window = NSWindow(contentViewController: host)
+        window.setContentSize(NSSize(width: 720, height: 420))
+        window.appearance = NSAppearance(named: .aqua)
+        window.layoutIfNeeded()
+        host.view.layoutSubtreeIfNeeded()
+
+        let bounds = host.view.bounds
+        guard let rep = host.view.bitmapImageRepForCachingDisplay(in: bounds) else { return }
+        host.view.cacheDisplay(in: bounds, to: rep)
+        if let png = rep.representation(using: .png, properties: [:]) {
             try? png.write(to: URL(fileURLWithPath: path))
         }
     }
